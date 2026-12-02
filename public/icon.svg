@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="novira-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111114" />
+      <stop offset="100%" stop-color="#060607" />
+    </linearGradient>
+    <linearGradient id="novira-gold" x1="80" y1="80" x2="432" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5D77A" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#A67C23" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#novira-bg)" />
+  <rect x="14" y="14" width="484" height="484" rx="84" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="6" />
+  <g transform="translate(56, 86) scale(3.333)">
+    <path d="M22 86V14H41L74 62V14H92V86H73L40 38V86H22Z" fill="url(#novira-gold)" />
+    <path d="M10 74C32 52 68 38 108 32C78 44 42 58 14 82L10 74Z" fill="#080809" />
+    <path d="M8 76C34 51 70 37 112 31C80 42 44 57 12 83L8 76Z" fill="url(#novira-gold)" />
+  </g>
+</svg>
