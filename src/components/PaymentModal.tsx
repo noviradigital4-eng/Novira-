@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
   MessageCircle,
   ShieldCheck,
   Smartphone,
   X,
 } from 'lucide-react';
 import { CONTACT_INFO, PRICING_PLANS } from '../data/agencyData';
+import { PortalShell } from './PortalShell';
 
 export interface PaymentTarget {
   invoiceId?: string;
@@ -27,7 +29,8 @@ interface PaymentModalProps {
     method: 'M-Pesa';
     clientName: string;
     reference: string;
-  }) => void;
+    phone?: string;
+  }) => Promise<{ whatsappUrl?: string } | void> | void;
 }
 
 type PaymentMethodTab = 'mpesa-direct' | 'mpesa-express';
@@ -43,36 +46,31 @@ export function PaymentModal({
   const [selectedTitle, setSelectedTitle] = useState<string>(
     target?.title ?? 'Business Package'
   );
-  const [clientName, setClientName] = useState<string>(target?.clientName ?? 'Washington');
+  const [clientName, setClientName] = useState<string>(target?.clientName ?? '');
   const [phone, setPhone] = useState('');
   const [mpesaCode, setMpesaCode] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [receiptRef, setReceiptRef] = useState<string | null>(null);
+  const [stkMessage, setStkMessage] = useState('');
+  const [whatsappAlertUrl, setWhatsappAlertUrl] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setSelectedAmount(target?.amountKsh ?? 10000);
       setSelectedTitle(target?.title ?? 'Business Package');
-      setClientName(target?.clientName ?? 'Washington');
+      setClientName(target?.clientName ?? '');
       setPhone('');
       setMpesaCode('');
       setError('');
+      setSubmitting(false);
       setReceiptRef(null);
+      setStkMessage('');
+      setWhatsappAlertUrl('');
     }
   }, [isOpen, target]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
-  const handlePaySubmit = (e: FormEvent) => {
+  const handlePaySubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!clientName.trim()) {
       setError('Please enter your name or business name.');
@@ -80,47 +78,92 @@ export function PaymentModal({
     }
 
     let refCode = '';
-
-    if (methodTab === 'mpesa-direct') {
-      if (mpesaCode.trim().length < 6) {
-        setError('Enter the M-Pesa SMS confirmation code (e.g. TLK8X4M2P9).');
-        return;
-      }
-      refCode = mpesaCode.trim().toUpperCase();
-    } else {
-      const cleaned = phone.replace(/\s+/g, '');
-      if (!/^(\+?254|0)(7|1)\d{8}$/.test(cleaned)) {
-        setError('Enter a valid Kenyan M-Pesa number (e.g. 0712345678 or 0118389239).');
-        return;
-      }
-      refCode = `MPESA-${cleaned.slice(-4)}`;
-    }
+    let cleanPhone: string | undefined;
+    let extraMessage = '';
 
     setError('');
-    setReceiptRef(refCode);
-    onPaymentComplete({
-      invoiceId: target?.invoiceId,
-      title: selectedTitle,
-      amountKsh: selectedAmount,
-      method: 'M-Pesa',
-      clientName: clientName.trim(),
-      reference: refCode,
-    });
+    setSubmitting(true);
+
+    try {
+      if (methodTab === 'mpesa-direct') {
+        if (mpesaCode.trim().length < 6) {
+          setError('Enter the M-Pesa SMS confirmation code (e.g. TLK8X4M2P9).');
+          setSubmitting(false);
+          return;
+        }
+        refCode = mpesaCode.trim().toUpperCase();
+      } else {
+        const cleaned = phone.replace(/\s+/g, '');
+        if (!/^(\+?254|0)(7|1)\d{8}$/.test(cleaned)) {
+          setError('Enter a valid Kenyan M-Pesa number (e.g. 0712345678 or 0118389239).');
+          setSubmitting(false);
+          return;
+        }
+        cleanPhone = cleaned;
+
+        const stkRes = await fetch('/api/mpesa/stkpush', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone: cleaned,
+            amountKsh: selectedAmount,
+            clientName: clientName.trim(),
+            title: selectedTitle,
+          }),
+        });
+        const stkData = (await stkRes.json()) as {
+          stkTriggered?: boolean;
+          checkoutRequestId?: string;
+          customerMessage?: string;
+          message?: string;
+          error?: string;
+        };
+        if (!stkRes.ok) {
+          setError(stkData.error || 'Unable to start M-Pesa STK prompt.');
+          setSubmitting(false);
+          return;
+        }
+        if (stkData.stkTriggered && stkData.checkoutRequestId) {
+          refCode = stkData.checkoutRequestId.slice(0, 20).toUpperCase();
+          extraMessage = stkData.customerMessage || 'M-Pesa PIN prompt sent to your phone.';
+        } else {
+          refCode = `MPESA-${cleaned.slice(-4)}`;
+          extraMessage = stkData.message || '';
+        }
+      }
+
+      const completionMeta = await onPaymentComplete({
+        invoiceId: target?.invoiceId,
+        title: selectedTitle,
+        amountKsh: selectedAmount,
+        method: 'M-Pesa',
+        clientName: clientName.trim(),
+        reference: refCode,
+        phone: cleanPhone,
+      });
+
+      setStkMessage(extraMessage);
+      if (completionMeta && typeof completionMeta === 'object' && completionMeta.whatsappUrl) {
+        setWhatsappAlertUrl(completionMeta.whatsappUrl);
+      }
+      setReceiptRef(refCode);
+    } catch {
+      setError('Could not process your M-Pesa submission. Please check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-[4px] p-4 sm:p-6 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="payment-modal-title"
-      onClick={onClose}
+    <PortalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      labelId="payment-modal-title"
+      maxWidthClass="max-w-xl"
+      transitionKey={receiptRef ? 'receipt' : 'checkout'}
     >
-      <div
-        className="w-full max-w-xl bg-[#111114] border border-[#383020] rounded-xl shadow-2xl overflow-hidden my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4 px-6 sm:px-8 pt-6 pb-4 border-b border-[#262219]">
+      <div className="bg-[#050507] bg-[linear-gradient(rgba(212,175,55,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(212,175,55,0.02)_1px,transparent_1px)] bg-[size:32px_32px]">
+        <div className="flex items-start justify-between gap-4 px-6 sm:px-8 pt-6 pb-4 border-b border-[#221C11] bg-[#08090C]/95">
           <div>
             <p className="text-xs font-semibold text-[#D4AF37] mb-1">NOVIRA M-Pesa Checkout</p>
             <h3
@@ -134,49 +177,75 @@ export function PaymentModal({
             type="button"
             onClick={onClose}
             aria-label="Close payment checkout"
-            className="inline-flex items-center justify-center w-10 h-10 -mr-2 text-[#A8A29E] hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 -mr-2 text-[#A8A29E] hover:text-white hover:bg-white/5 rounded-lg cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 sm:p-8">
+        <div className="novira-stage-rise p-6 sm:p-8">
           {receiptRef ? (
             <div className="py-5 text-center space-y-5">
               <CheckCircle2 className="w-11 h-11 text-emerald-400 mx-auto" />
               <div>
                 <h4 className="font-display text-2xl font-bold text-white">
-                  M-Pesa Payment Logged
+                  M-Pesa Submission Logged
                 </h4>
                 <p className="mt-2 text-sm text-[#B8B3A8]">
                   <span className="text-[#D4AF37] font-bold tabular-nums">
                     KSh {selectedAmount.toLocaleString()}
                   </span>{' '}
-                  for <span className="text-white font-semibold">{selectedTitle}</span> has been
-                  recorded to the Client Portal &amp; Workers Control Dashboard.
+                  for <span className="text-white font-semibold">{selectedTitle}</span> is marked{' '}
+                  <span className="text-amber-300 font-semibold">Pending</span> until NOVIRA confirms
+                  the M-Pesa SMS on <span className="font-mono text-white">0118 389 239</span>.
                 </p>
+                {stkMessage && (
+                  <p className="mt-2 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-2">
+                    {stkMessage}
+                  </p>
+                )}
               </div>
               <div className="p-4 rounded-lg bg-[#0B0B0D] border border-[#26231D] text-xs space-y-2 text-left">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-[#A8A29E]">M-Pesa Reference</span>
                   <span className="font-mono font-bold text-[#D4AF37]">{receiptRef}</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-[#A8A29E]">Client</span>
                   <span className="text-white font-semibold">{clientName}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#A8A29E]">Recipient Number</span>
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#A8A29E]">Send M-Pesa To</span>
                   <span className="font-mono text-emerald-400">{CONTACT_INFO.whatsapp}</span>
                 </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#A8A29E]">Recipient</span>
+                  <span className="text-white font-semibold text-right">
+                    {CONTACT_INFO.mpesaRecipient}
+                  </span>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-6 py-2.5 text-sm font-bold text-[#080809] bg-gradient-to-r from-[#F3D16B] to-[#C8962E] rounded-full cursor-pointer"
-              >
-                Return to NOVIRA
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {whatsappAlertUrl && (
+                  <a
+                    href={whatsappAlertUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs sm:text-sm font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 rounded-full"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>Confirm via WhatsApp</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-6 py-2.5 text-sm font-bold text-[#080809] bg-gradient-to-r from-[#F3D16B] to-[#C8962E] rounded-full cursor-pointer"
+                >
+                  Return to NOVIRA
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handlePaySubmit} noValidate className="space-y-5">
@@ -220,7 +289,6 @@ export function PaymentModal({
                 </div>
               )}
 
-              {/* M-Pesa Method Tabs (No Bank / No Paybill) */}
               <div>
                 <span className="block text-xs font-semibold text-[#D6D1C7] mb-2">
                   M-Pesa Payment Option
@@ -234,7 +302,7 @@ export function PaymentModal({
                     },
                     {
                       id: 'mpesa-express' as const,
-                      label: 'M-Pesa Callback / Number',
+                      label: 'M-Pesa STK / Phone Prompt',
                       icon: Smartphone,
                     },
                   ].map((tab) => (
@@ -270,23 +338,24 @@ export function PaymentModal({
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#0B0B0D] border border-[#2C281F] rounded-md text-white focus:outline-none focus:border-[#D4AF37]"
+                  placeholder="Your Full Name or Business Name"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#0B0B0D] border border-[#2C281F] rounded-md text-white placeholder:text-[#78716C] focus:outline-none focus:border-[#D4AF37]"
                 />
               </div>
 
               {methodTab === 'mpesa-direct' && (
                 <div className="space-y-3">
                   <div className="p-3.5 rounded-lg bg-[#0B0B0D] border border-[#2C281F] text-xs space-y-1.5">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-4">
                       <span className="text-[#A8A29E]">M-Pesa Send Money / Pochi</span>
                       <span className="font-mono font-bold text-[#D4AF37]">
-                        0118 389 239
+                        {CONTACT_INFO.mpesaNumber}
                       </span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-4">
                       <span className="text-[#A8A29E]">Recipient</span>
-                      <span className="font-semibold text-white">
-                        Washington · NOVIRA Digital
+                      <span className="font-semibold text-white text-right">
+                        {CONTACT_INFO.mpesaRecipient}
                       </span>
                     </div>
                   </div>
@@ -322,15 +391,15 @@ export function PaymentModal({
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0712 345 678 or 0118 389 239"
+                    placeholder="0712 345 678"
                     className="w-full px-3.5 py-2.5 text-sm bg-[#0B0B0D] border border-[#2C281F] rounded-md text-white placeholder:text-[#78716C] focus:outline-none focus:border-[#D4AF37]"
                   />
                   <p className="text-[11px] text-[#A8A29E]">
-                    Logs your payment request for{' '}
+                    Triggers an M-Pesa prompt or logs your request for{' '}
                     <span className="text-white font-semibold">
                       KSh {selectedAmount.toLocaleString()}
                     </span>{' '}
-                    to NOVIRA ({CONTACT_INFO.whatsapp}).
+                    to {CONTACT_INFO.mpesaRecipient} ({CONTACT_INFO.whatsapp}).
                   </p>
                 </div>
               )}
@@ -345,19 +414,22 @@ export function PaymentModal({
               <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-[#242018]">
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[#A8A29E]">
                   <ShieldCheck className="w-4 h-4 text-[#D4AF37]" />
-                  <span>M-Pesa only · Synced to Portal</span>
+                  <span>M-Pesa · Synced to Cloud Portal</span>
                 </span>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 text-sm font-bold text-[#080809] bg-gradient-to-r from-[#F3D16B] to-[#C8962E] hover:brightness-110 rounded-full cursor-pointer tabular-nums"
+                  disabled={submitting}
+                  className="px-6 py-2.5 text-sm font-bold text-[#080809] bg-gradient-to-r from-[#F3D16B] to-[#C8962E] hover:brightness-110 disabled:opacity-60 rounded-full cursor-pointer tabular-nums"
                 >
-                  Confirm M-Pesa KSh {selectedAmount.toLocaleString()}
+                  {submitting
+                    ? 'Submitting...'
+                    : `Confirm M-Pesa KSh ${selectedAmount.toLocaleString()}`}
                 </button>
               </div>
             </form>
           )}
         </div>
       </div>
-    </div>
+    </PortalShell>
   );
 }

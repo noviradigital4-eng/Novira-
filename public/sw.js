@@ -1,4 +1,4 @@
-const CACHE_NAME = 'novira-pwa-v1';
+const CACHE_NAME = 'novira-pwa-v2';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -38,28 +38,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never cache authenticated or dynamic API endpoints
-  if (url.pathname.startsWith('/api/')) {
+  // Never cache authenticated API endpoints, service worker script, or Vite dev source modules
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/sw.js' ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
     return;
   }
 
-  // Network-first for HTML navigation so latest updates load when online, falling back to cached shell offline
-  if (request.mode === 'navigate') {
+  // Network-first for HTML navigation, JS bundles, and CSS so latest updates always load immediately
+  const isCodeOrDocument =
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.mjs') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.html');
+
+  if (isCodeOrDocument) {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+            const cacheKey = request.mode === 'navigate' ? '/' : request;
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
           }
           return response;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(request.mode === 'navigate' ? '/' : request))
     );
     return;
   }
 
-  // Stale-while-revalidate for static assets & images
+  // Stale-while-revalidate for static images & icons only
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

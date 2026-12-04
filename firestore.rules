@@ -1,0 +1,383 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'jamesouma645@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidMilestoneList(list) {
+      return list is list &&
+        list.size() >= 1 &&
+        list.size() <= 10 &&
+        list[0] is map &&
+        list[0].keys().hasAll(['label', 'done']) &&
+        list[0].keys().hasOnly(['label', 'done']) &&
+        list[0].label is string &&
+        list[0].label.size() >= 1 &&
+        list[0].label.size() <= 160 &&
+        list[0].done is bool;
+    }
+
+    function isValidResultList(list) {
+      return list is list &&
+        list.size() <= 5 &&
+        (
+          list.size() == 0 ||
+          (
+            list[0] is map &&
+            list[0].keys().hasAll(['label', 'value']) &&
+            list[0].keys().hasOnly(['label', 'value']) &&
+            list[0].label is string &&
+            list[0].label.size() >= 1 &&
+            list[0].label.size() <= 60 &&
+            list[0].value is string &&
+            list[0].value.size() >= 1 &&
+            list[0].value.size() <= 60
+          )
+        );
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'name', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'name', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.keys().hasAll(['name', 'role', 'specialty', 'availability', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'role', 'specialty', 'availability', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 120 &&
+        data.specialty is string && data.specialty.size() >= 1 && data.specialty.size() <= 240 &&
+        data.availability in ['Active', 'Available', 'In Sprint'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'packageName', 'discipline', 'message', 'source', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'phone', 'packageName', 'discipline', 'message', 'source', 'status', 'trackingCode', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 120 &&
+        data.discipline is string && data.discipline.size() >= 1 && data.discipline.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.source is string && data.source.size() >= 1 && data.source.size() <= 60 &&
+        data.status in ['New Inquiry', 'Active Client', 'Onboarding'] &&
+        (!('trackingCode' in data) || (data.trackingCode is string && data.trackingCode.size() <= 64 && data.trackingCode.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title', 'client', 'clientEmail', 'clientEmailLower', 'trackingCode',
+          'assignee', 'discipline', 'startDate', 'endDate', 'valueKsh',
+          'status', 'progress', 'milestones', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'client', 'clientEmail', 'clientEmailLower', 'trackingCode',
+          'assignee', 'discipline', 'startDate', 'endDate', 'valueKsh',
+          'status', 'progress', 'milestones', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.client is string && data.client.size() >= 1 && data.client.size() <= 120 &&
+        data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 160 &&
+        data.clientEmailLower is string && data.clientEmailLower.size() >= 3 && data.clientEmailLower.size() <= 160 &&
+        data.trackingCode is string && data.trackingCode.size() >= 4 && data.trackingCode.size() <= 64 && data.trackingCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.assignee is string && data.assignee.size() >= 1 && data.assignee.size() <= 120 &&
+        data.discipline is string && data.discipline.size() >= 1 && data.discipline.size() <= 120 &&
+        data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 20 &&
+        data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 20 &&
+        data.valueKsh is number && data.valueKsh >= 0 && data.valueKsh <= 100000000 &&
+        data.status in ['In Progress', 'In Review', 'Completed'] &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        isValidMilestoneList(data.milestones) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProjectUpdate(data) {
+      return data.keys().hasAll(['author', 'role', 'message', 'timeLabel', 'createdAt']) &&
+        data.keys().hasOnly(['author', 'role', 'message', 'timeLabel', 'createdAt']) &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+        data.role in ['Client', 'NOVIRA Team'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidClientTracker(data) {
+      return data.keys().hasAll([
+          'projectId', 'title', 'clientFirstName', 'discipline', 'assignee',
+          'startDate', 'endDate', 'status', 'progress', 'milestones', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'title', 'clientFirstName', 'discipline', 'assignee',
+          'startDate', 'endDate', 'status', 'progress', 'milestones', 'updatedAt'
+        ]) &&
+        data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 64 && data.projectId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.clientFirstName is string && data.clientFirstName.size() >= 1 && data.clientFirstName.size() <= 80 &&
+        data.discipline is string && data.discipline.size() >= 1 && data.discipline.size() <= 120 &&
+        data.assignee is string && data.assignee.size() >= 1 && data.assignee.size() <= 120 &&
+        data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 20 &&
+        data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 20 &&
+        data.status in ['In Progress', 'In Review', 'Completed'] &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        isValidMilestoneList(data.milestones) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMpesaSubmission(data) {
+      return data.keys().hasAll(['client', 'description', 'reference', 'amountKsh', 'method', 'dateLabel', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['client', 'description', 'reference', 'phone', 'amountKsh', 'method', 'dateLabel', 'status', 'createdAt']) &&
+        data.client is string && data.client.size() >= 1 && data.client.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 80 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.amountKsh is number && data.amountKsh > 0 && data.amountKsh <= 10000000 &&
+        data.method == 'M-Pesa' &&
+        data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 120 &&
+        data.status in ['Pending', 'Paid'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPortfolioCaseStudy(data) {
+      return data.keys().hasAll([
+          'client', 'sector', 'category', 'serviceId', 'year',
+          'metricHeadline', 'title', 'summary', 'challenge', 'execution', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'client', 'sector', 'category', 'serviceId', 'year',
+          'metricHeadline', 'title', 'summary', 'image', 'imageAlt',
+          'challenge', 'execution', 'results', 'createdAt'
+        ]) &&
+        data.client is string && data.client.size() >= 1 && data.client.size() <= 120 &&
+        data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 120 &&
+        data.category in ['Website Design', 'Branding & Print', 'Creative Media', 'Digital Marketing'] &&
+        data.serviceId in ['website-design', 'branding', 'graphic-design', 'creative-media', 'technology-solutions', 'digital-marketing'] &&
+        data.year is string && data.year.size() >= 4 && data.year.size() <= 10 &&
+        data.metricHeadline is string && data.metricHeadline.size() >= 1 && data.metricHeadline.size() <= 160 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600 &&
+        (!('image' in data) || (data.image is string && data.image.size() <= 600)) &&
+        (!('imageAlt' in data) || (data.imageAlt is string && data.imageAlt.size() <= 200)) &&
+        data.challenge is string && data.challenge.size() >= 1 && data.challenge.size() <= 800 &&
+        data.execution is string && data.execution.size() >= 1 && data.execution.size() <= 800 &&
+        (!('results' in data) || isValidResultList(data.results)) &&
+        data.createdAt is timestamp;
+    }
+
+    function parentProjectExists(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId));
+    }
+
+    function getParentProject(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId));
+    }
+
+    function isProjectOwner(projectData) {
+      return isVerifiedUser() && projectData.clientEmailLower == request.auth.token.email.lower();
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(adminUid) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(workerId) && isAdmin() && isValidWorker(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(workerId) && isAdmin() && isValidWorker(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'specialty', 'availability']);
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().status == 'New Inquiry' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(inquiryId) &&
+        isAdmin() &&
+        isValidInquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trackingCode']);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isAdmin() || isProjectOwner(existing()));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.clientEmailLower == request.auth.token.email.lower());
+      allow create: if isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isProjectOwner(incoming()) &&
+            incoming().status == 'In Progress' &&
+            incoming().progress == 15
+          )
+        );
+      allow update: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidProject(incoming()) &&
+        (existing().status != 'Completed' || isAdmin()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'assignee', 'discipline', 'startDate', 'endDate',
+          'valueKsh', 'status', 'progress', 'milestones', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isAdmin();
+
+      match /updates/{updateId} {
+        allow get: if isValidId(projectId) && isValidId(updateId) &&
+          parentProjectExists(projectId) &&
+          (isAdmin() || isProjectOwner(getParentProject(projectId).data));
+        allow list: if isValidId(projectId) &&
+          parentProjectExists(projectId) &&
+          (isAdmin() || isProjectOwner(getParentProject(projectId).data));
+        allow create: if isValidId(projectId) && isValidId(updateId) &&
+          isValidProjectUpdate(incoming()) &&
+          incoming().createdAt == request.time &&
+          parentProjectExists(projectId) &&
+          (
+            isAdmin() ||
+            (
+              isProjectOwner(getParentProject(projectId).data) &&
+              incoming().role == 'Client'
+            )
+          );
+        allow update, delete: if isValidId(projectId) && isValidId(updateId) && isAdmin();
+      }
+    }
+
+    match /client_trackers/{trackerId} {
+      allow get: if isValidId(trackerId);
+      allow list: if false;
+      allow create: if isValidId(trackerId) &&
+        isValidClientTracker(incoming()) &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+        (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            incoming().status == 'In Progress' &&
+            incoming().progress == 15
+          )
+        );
+      allow update: if isValidId(trackerId) &&
+        isAdmin() &&
+        isValidClientTracker(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'discipline', 'assignee', 'startDate', 'endDate',
+          'status', 'progress', 'milestones', 'updatedAt'
+        ]);
+      allow delete: if isValidId(trackerId) && isAdmin();
+    }
+
+    match /mpesa_submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(submissionId) &&
+        isValidMpesaSubmission(incoming()) &&
+        incoming().status == 'Pending' &&
+        incoming().method == 'M-Pesa' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(submissionId) &&
+        isAdmin() &&
+        isValidMpesaSubmission(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dateLabel']);
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    match /portfolio/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isValidId(itemId) && isAdmin() && isValidPortfolioCaseStudy(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(itemId) &&
+        isAdmin() &&
+        isValidPortfolioCaseStudy(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'client', 'sector', 'category', 'serviceId', 'year',
+          'metricHeadline', 'title', 'summary', 'image', 'imageAlt',
+          'challenge', 'execution', 'results'
+        ]);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    function isValidPortfolioConfig(data) {
+      return data.keys().hasAll(['hideSamplePortfolio', 'updatedAt']) &&
+        data.keys().hasOnly(['hideSamplePortfolio', 'updatedAt']) &&
+        data.hideSamplePortfolio is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    match /site_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create: if isValidId(configId) &&
+        configId == 'portfolio' &&
+        isAdmin() &&
+        isValidPortfolioConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) &&
+        configId == 'portfolio' &&
+        isAdmin() &&
+        isValidPortfolioConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['hideSamplePortfolio', 'updatedAt']);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+  }
+}

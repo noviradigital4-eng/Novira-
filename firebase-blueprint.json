@@ -1,0 +1,470 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized NOVIRA administrator document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "name", "createdAt"]
+    },
+    "AgencyWorker": {
+      "title": "AgencyWorker",
+      "description": "Internal NOVIRA specialist profile managed by the agency director.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "specialty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["Active", "Available", "In Sprint"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "role", "specialty", "availability", "createdAt"]
+    },
+    "ClientInquiry": {
+      "title": "ClientInquiry",
+      "description": "Public lead or contact inquiry submitted by a prospective client.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New Inquiry", "Active Client", "Onboarding"]
+        },
+        "trackingCode": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "packageName", "discipline", "message", "source", "status", "createdAt"]
+    },
+    "ProjectRecord": {
+      "title": "ProjectRecord",
+      "description": "Private contracted client project synced between Client Portal and Control Portal.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "client": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "clientEmailLower": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "trackingCode": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 20
+        },
+        "valueKsh": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["In Progress", "In Review", "Completed"]
+        },
+        "progress": {
+          "type": "number"
+        },
+        "milestones": {
+          "type": "array",
+          "description": "Bounded milestone checklist (maximum 10 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "client",
+        "clientEmail",
+        "clientEmailLower",
+        "trackingCode",
+        "assignee",
+        "discipline",
+        "startDate",
+        "endDate",
+        "valueKsh",
+        "status",
+        "progress",
+        "milestones",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectUpdateNote": {
+      "title": "ProjectUpdateNote",
+      "description": "Follow-up message posted by either the project owner client or NOVIRA team.",
+      "type": "object",
+      "properties": {
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Client", "NOVIRA Team"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "timeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["author", "role", "message", "timeLabel", "createdAt"]
+    },
+    "ClientTrackerCard": {
+      "title": "ClientTrackerCard",
+      "description": "Sanitized non-PII project progress view accessible only via exact unguessable tracking code.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "clientFirstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["In Progress", "In Review", "Completed"]
+        },
+        "progress": {
+          "type": "number"
+        },
+        "milestones": {
+          "type": "array",
+          "description": "Bounded milestone checklist (maximum 10 items)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "projectId",
+        "title",
+        "clientFirstName",
+        "discipline",
+        "assignee",
+        "startDate",
+        "endDate",
+        "status",
+        "progress",
+        "milestones",
+        "updatedAt"
+      ]
+    },
+    "MpesaSubmission": {
+      "title": "MpesaSubmission",
+      "description": "M-Pesa payment confirmation or STK callback submission awaiting admin SMS check.",
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "amountKsh": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["M-Pesa"]
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Paid"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["client", "description", "reference", "amountKsh", "method", "dateLabel", "status", "createdAt"]
+    },
+    "PortfolioCaseStudy": {
+      "title": "PortfolioCaseStudy",
+      "description": "Verified agency portfolio case study published by NOVIRA admin.",
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sector": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Website Design", "Branding & Print", "Creative Media", "Digital Marketing"]
+        },
+        "serviceId": {
+          "type": "string",
+          "enum": ["website-design", "branding", "graphic-design", "creative-media", "technology-solutions", "digital-marketing"]
+        },
+        "year": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "metricHeadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "imageAlt": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "challenge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "execution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["client", "sector", "category", "serviceId", "year", "metricHeadline", "title", "summary", "challenge", "execution", "createdAt"]
+    },
+    "SiteConfigPortfolio": {
+      "title": "SiteConfigPortfolio",
+      "description": "Public portfolio visibility configuration managed by NOVIRA admin.",
+      "type": "object",
+      "properties": {
+        "hideSamplePortfolio": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["hideSamplePortfolio", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized NOVIRA admin accounts."
+    },
+    "/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/AgencyWorker" },
+      "description": "Internal NOVIRA specialists roster."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ClientInquiry" },
+      "description": "Public lead/contact dropbox readable and editable strictly by admins."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectRecord" },
+      "description": "Private contracted client projects accessible only to admin or verified email owner."
+    },
+    "/projects/{projectId}/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/ProjectUpdateNote" },
+      "description": "Project follow-up notes gated by parent project ownership or admin."
+    },
+    "/client_trackers/{trackerId}": {
+      "schema": { "$ref": "#/entities/ClientTrackerCard" },
+      "description": "Non-PII single-document project lookup mirror keyed by random tracking code."
+    },
+    "/mpesa_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/MpesaSubmission" },
+      "description": "Public M-Pesa confirmation submission dropbox readable and verifiable strictly by admins."
+    },
+    "/portfolio/{itemId}": {
+      "schema": { "$ref": "#/entities/PortfolioCaseStudy" },
+      "description": "Public NOVIRA portfolio case studies published by admin."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfigPortfolio" },
+      "description": "Cross-device public showcase visibility flags written strictly by admin."
+    }
+  }
+}

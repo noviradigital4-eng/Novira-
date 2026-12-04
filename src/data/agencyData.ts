@@ -323,13 +323,6 @@ export const PORTAL_ACTIVITIES: PortalActivity[] = [
     type: 'project',
   },
   {
-    id: 'act-2',
-    title: 'Payment Received',
-    detail: 'KSh 15,000 · Invoice #NV-2041 settled',
-    time: '3 days ago',
-    type: 'payment',
-  },
-  {
     id: 'act-3',
     title: 'Brand Identity Kit',
     detail: 'In Review · Logo & stationery proofs uploaded',
@@ -340,7 +333,10 @@ export const PORTAL_ACTIVITIES: PortalActivity[] = [
 
 export const CONTACT_INFO = {
   email: 'noviradigital4@gmail.com',
+  phone: '0118389239',
   whatsapp: '+254 118 389 239',
+  mpesaNumber: '0118 389 239',
+  mpesaRecipient: 'Christine Nasiloli Matendechere',
   location: 'Nairobi, Kenya',
 };
 
@@ -358,8 +354,7 @@ export interface AgencyWorker {
   name: string;
   role: string;
   specialty: string;
-  activeTasks: number;
-  availability: 'Available' | 'In Sprint';
+  availability: 'Active' | 'Available' | 'In Sprint';
 }
 
 export interface ProjectMilestone {
@@ -380,9 +375,11 @@ export interface ControlProject {
   title: string;
   client: string;
   clientEmail?: string;
+  trackingCode?: string;
   assignee: string;
   discipline: string;
-  dueDate: string;
+  startDate: string;
+  endDate: string;
   valueKsh: number;
   status: ProjectStatus;
   progress: number;
@@ -390,13 +387,54 @@ export interface ControlProject {
   updates: ProjectFollowUp[];
 }
 
+export function formatProjectDate(dateStr: string): string {
+  if (!dateStr) return 'TBD';
+  const isoMatch = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  const parsed = isoMatch ? new Date(`${dateStr}T00:00:00`) : new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export interface ClientPortalSession {
+  email?: string;
+  projectId?: string;
+  trackingCode?: string;
+  name?: string;
+}
+
+export function filterProjectsForClient(
+  projects: ControlProject[],
+  session: ClientPortalSession | null
+): ControlProject[] {
+  if (!session) return [];
+  const normEmail = session.email?.trim().toLowerCase();
+  const normId = session.projectId?.trim().toLowerCase();
+  const normCode = session.trackingCode?.trim().toLowerCase();
+  if (!normEmail && !normId && !normCode) return [];
+
+  return projects.filter((proj) => {
+    const emailMatches =
+      Boolean(normEmail) && proj.clientEmail?.trim().toLowerCase() === normEmail;
+    const idMatches = Boolean(normId) && proj.id.trim().toLowerCase() === normId;
+    const codeMatches = Boolean(normCode) && proj.trackingCode?.trim().toLowerCase() === normCode;
+    return emailMatches || idMatches || codeMatches;
+  });
+}
+
 export interface ControlClientLead {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   packageName: string;
+  discipline?: string;
   message: string;
   source: string;
+  trackingCode?: string;
   status: 'New Inquiry' | 'Active Client' | 'Onboarding';
 }
 
@@ -413,206 +451,17 @@ export interface ControlInvoice {
 export const AGENCY_WORKERS: AgencyWorker[] = [
   {
     id: 'w-1',
-    name: 'Washington Ouma',
-    role: 'Founder & Creative Director',
-    specialty: 'Brand Strategy & Client Relations',
-    activeTasks: 4,
-    availability: 'In Sprint',
-  },
-  {
-    id: 'w-2',
-    name: 'Faith Wanjiku',
-    role: 'Lead Web Developer',
-    specialty: 'Website Design & Portal Systems',
-    activeTasks: 3,
-    availability: 'In Sprint',
-  },
-  {
-    id: 'w-3',
-    name: 'Brian Kiprop',
-    role: 'Senior Graphic & Media Designer',
-    specialty: 'Brand Identity & Creative Media',
-    activeTasks: 3,
-    availability: 'Available',
-  },
-  {
-    id: 'w-4',
-    name: 'Amina Hassan',
-    role: 'Digital Marketing Strategist',
-    specialty: 'SEO, Meta & Google Growth Funnels',
-    activeTasks: 2,
-    availability: 'Available',
+    name: 'Washington Cris',
+    role: 'Founder & Lead Director',
+    specialty: 'Brand Strategy, Web Systems & Client Delivery',
+    availability: 'Active',
   },
 ];
 
-export const INITIAL_CONTROL_PROJECTS: ControlProject[] = [
-  {
-    id: 'PRJ-101',
-    title: 'Corporate Website Redesign',
-    client: 'Krono Living Spaces',
-    clientEmail: 'projects@kronoliving.co.ke',
-    assignee: 'Faith Wanjiku',
-    discipline: 'Website Design',
-    dueDate: 'Dec 12, 2026',
-    valueKsh: 20000,
-    status: 'Completed',
-    progress: 100,
-    milestones: [
-      { label: 'Discovery & Wireframes', done: true },
-      { label: 'UI Design Approval', done: true },
-      { label: 'Responsive Build & SEO', done: true },
-      { label: 'Live Launch & Handover', done: true },
-    ],
-    updates: [
-      {
-        id: 'u-101-1',
-        author: 'Faith Wanjiku',
-        role: 'NOVIRA Team',
-        message: 'Site launched with SSL and WhatsApp booking live.',
-        time: '2 days ago',
-      },
-    ],
-  },
-  {
-    id: 'PRJ-102',
-    title: 'Brand Identity & Stationery Kit',
-    client: 'Aether Advisory Group',
-    clientEmail: 'brand@aetheradvisory.co.ke',
-    assignee: 'Brian Kiprop',
-    discipline: 'Branding & Graphic Design',
-    dueDate: 'Dec 16, 2026',
-    valueKsh: 10000,
-    status: 'In Review',
-    progress: 80,
-    milestones: [
-      { label: 'Logo Concepts & Monogram', done: true },
-      { label: 'Color & Typography System', done: true },
-      { label: 'Stationery Print Proofs', done: true },
-      { label: 'Final Export Package', done: false },
-    ],
-    updates: [
-      {
-        id: 'u-102-1',
-        author: 'Brian Kiprop',
-        role: 'NOVIRA Team',
-        message: 'Uploaded embossed card and letterhead proofs for your review.',
-        time: 'Yesterday',
-      },
-    ],
-  },
-  {
-    id: 'PRJ-103',
-    title: 'Q4 Social & Search Growth Campaign',
-    client: 'Meridian Logistics KE',
-    clientEmail: 'growth@meridianlogistics.co.ke',
-    assignee: 'Amina Hassan',
-    discipline: 'Digital Marketing',
-    dueDate: 'Dec 20, 2026',
-    valueKsh: 15000,
-    status: 'In Progress',
-    progress: 55,
-    milestones: [
-      { label: 'Audience & Keyword Audit', done: true },
-      { label: 'Ad Creative & Copywriting', done: true },
-      { label: 'Meta & Google Campaign Live', done: false },
-      { label: 'Weekly ROI Report', done: false },
-    ],
-    updates: [
-      {
-        id: 'u-103-1',
-        author: 'Amina Hassan',
-        role: 'NOVIRA Team',
-        message: 'Ad creatives approved; launching Google Search ad groups tomorrow.',
-        time: 'Today, 09:40',
-      },
-    ],
-  },
-  {
-    id: 'PRJ-104',
-    title: 'Product Launch Commercial Reel',
-    client: 'Vespera Studio',
-    clientEmail: 'media@vesperastudio.co.ke',
-    assignee: 'Washington Ouma',
-    discipline: 'Creative Media',
-    dueDate: 'Dec 22, 2026',
-    valueKsh: 20000,
-    status: 'In Progress',
-    progress: 45,
-    milestones: [
-      { label: 'Storyboard & Shot List', done: true },
-      { label: 'Studio Filming', done: true },
-      { label: 'Color Grading & Sound', done: false },
-      { label: 'Social Vertical Cuts', done: false },
-    ],
-    updates: [
-      {
-        id: 'u-104-1',
-        author: 'Washington Ouma',
-        role: 'NOVIRA Team',
-        message: 'Studio footage captured; editing rough cut now.',
-        time: 'Today, 11:15',
-      },
-    ],
-  },
-];
+export const INITIAL_CONTROL_PROJECTS: ControlProject[] = [];
 
-export const INITIAL_CONTROL_CLIENTS: ControlClientLead[] = [
-  {
-    id: 'CL-245',
-    name: 'Krono Living Spaces',
-    email: 'projects@kronoliving.co.ke',
-    packageName: 'Premium (KSh 20,000)',
-    message: 'Flagship real estate web platform and booking automation.',
-    source: 'Client Portal',
-    status: 'Active Client',
-  },
-  {
-    id: 'CL-244',
-    name: 'Savannah Ventures Ltd',
-    email: 'hello@savannahventures.co.ke',
-    packageName: 'Business (KSh 10,000)',
-    message: 'Need a 5-page corporate website and social media kit.',
-    source: 'WhatsApp / Web',
-    status: 'Onboarding',
-  },
-  {
-    id: 'CL-243',
-    name: 'Nairobi Roast Co.',
-    email: 'orders@nairobicoffee.co.ke',
-    packageName: 'Basic (KSh 5,000)',
-    message: 'Starter landing page with WhatsApp ordering link.',
-    source: 'Contact Form',
-    status: 'New Inquiry',
-  },
-];
+export const INITIAL_CONTROL_CLIENTS: ControlClientLead[] = [];
 
-export const INITIAL_CONTROL_INVOICES: ControlInvoice[] = [
-  {
-    id: 'NV-2041',
-    client: 'Krono Living Spaces',
-    description: 'Website Project Milestone',
-    amountKsh: 15000,
-    method: 'M-Pesa',
-    date: '3 days ago',
-    status: 'Paid',
-  },
-  {
-    id: 'NV-2042',
-    client: 'Aether Advisory Group',
-    description: 'Business Brand Package',
-    amountKsh: 10000,
-    method: 'M-Pesa',
-    date: '5 days ago',
-    status: 'Paid',
-  },
-  {
-    id: 'NV-2043',
-    client: 'Savannah Ventures Ltd',
-    description: 'Business Website Deposit',
-    amountKsh: 10000,
-    method: 'M-Pesa',
-    date: 'Today',
-    status: 'Pending',
-  },
-];
+export const INITIAL_CONTROL_INVOICES: ControlInvoice[] = [];
+
 
